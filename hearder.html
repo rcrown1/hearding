@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extreme Shepherd 3D</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #222;
+            font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+            cursor: none;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+            text-shadow: 2px 2px 0 #000;
+            color: white;
+        }
+
+        #hud-top {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            font-size: 14px;
+        }
+
+        #timer-bar {
+            position: absolute;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid white;
+        }
+
+        #timer-fill {
+            width: 100%;
+            height: 100%;
+            background: #00ff00;
+            transition: width 0.1s linear;
+        }
+
+        #menu-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            z-index: 10;
+            cursor: default;
+        }
+
+        h1 {
+            color: #ffd700;
+            font-size: 52px;
+            font-weight: 900;
+            letter-spacing: 4px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            text-align: center;
+        }
+
+        h2 {
+            font-size: 20px;
+            margin-bottom: 30px;
+            color: #aaa;
+            font-weight: normal;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #4deeea;
+        }
+
+        select,
+        input {
+            font-family: inherit;
+            padding: 10px;
+            font-size: 16px;
+            background: #333;
+            color: white;
+            border: 2px solid #4deeea;
+            outline: none;
+            text-align: center;
+        }
+
+        button {
+            margin-top: 30px;
+            padding: 20px 40px;
+            font-family: inherit;
+            font-size: 22px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            background: #ff0055;
+            color: white;
+            border: 4px solid white;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            background: #ff2277;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        #msg-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 40px;
+            color: #ff0055;
+            opacity: 0;
+            transition: opacity 0.5s;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        #game-over-screen {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.88);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            z-index: 20;
+        }
+        #game-over-screen.hidden { display: none; }
+        #game-over-label {
+            font-size: 48px;
+            font-weight: 900;
+            letter-spacing: 8px;
+            color: #ff3333;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+        }
+        #game-over-score-val {
+            font-size: 160px;
+            font-weight: 900;
+            color: #ffd700;
+            line-height: 1;
+            text-shadow: 0 0 40px rgba(255,215,0,0.5);
+        }
+        #game-over-score-label {
+            font-size: 22px;
+            color: #aaa;
+            letter-spacing: 4px;
+            margin-top: 10px;
+        }
+
+        #score-display {
+            margin-bottom: 24px;
+            text-align: center;
+        }
+        .score-row {
+            font-size: 15px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            color: #ccc;
+            margin: 4px 0;
+        }
+        .score-row.high-score { color: #ffd700; font-size: 17px; }
+    </style>
+</head>
+
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <div id="hud-top" class="hidden">
+            <div>SHEEP: <span id="score-sheep">20</span></div>
+            <div>LEVEL: <span id="score-level">1</span></div>
+            <div>SCORE: <span id="score-total">0</span></div>
+        </div>
+        <div id="timer-bar" class="hidden">
+            <div id="timer-fill"></div>
+        </div>
+        <div id="msg-center">ROUND OVER</div>
+    </div>
+
+    <div id="game-over-screen" class="hidden">
+        <div id="game-over-label">GAME OVER</div>
+        <div id="game-over-score-val">0</div>
+        <div id="game-over-score-label">POINTS</div>
+    </div>
+
+    <div id="menu-overlay">
+        <h1>Sheep Herder</h1>
+        <h2>"Don't let your sheep wonder off!"</h2>
+
+        <div id="score-display" class="hidden">
+            <div class="score-row">LAST SCORE: <span id="last-score-val">0</span></div>
+            <div class="score-row high-score">HIGH SCORE: <span id="high-score-val">0</span></div>
+        </div>
+
+        <div class="control-group">
+            <label>SELECT DOG BREED</label>
+            <select id="dog-select">
+                <option value="old_english">Old English Sheepdog</option>
+                <option value="collie">Border Collie</option>
+                <option value="german">German Shepherd</option>
+                <option value="australian">Australian Shepherd</option>
+                <option value="bergamasco">Bergamasco</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>STARTING LEVEL</label>
+            <input type="number" id="start-level" min="1" max="10" value="1">
+        </div>
+
+        <button id="btn-start">BEGIN GAME</button>
+    </div>
+
+    <!-- Load Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        /**
+         * AUDIO SYSTEM (Web Audio API)
+         * No external assets required.
+         */
+        class SoundSynth {
+            constructor() {
+                // Preload sounds
+                this.bark     = new Audio('Bark.mp3');
+                this.baa      = new Audio('Sheep Baa.mp3');
+                this.lost     = new Audio('Sheep Lost.mp3');
+                this.howl     = new Audio('Wolf.mp3');
+                this.chaseoff      = new Audio('chaseoff.mp3');
+                this.levelcomplete = new Audio('levelcomplete.mp3');
+            }
+
+            playBark()          { this.bark.cloneNode(true).play().catch(() => {}); }
+            playBahBah()        { this.baa.cloneNode(true).play().catch(() => {}); }
+            playWahWah()        { this.lost.cloneNode(true).play().catch(() => {}); }
+            playHowl()          { this.howl.cloneNode(true).play().catch(() => {}); }
+            playChaseOff()      { this.chaseoff.cloneNode(true).play().catch(() => {}); }
+            playLevelComplete() { this.levelcomplete.cloneNode(true).play().catch(() => {}); }
+        }
+
+        /**
+         * GAME CONSTANTS & STATE
+         */
+        const SHEEP_RADIUS = 2;
+        const DOG_RADIUS = 2.5;
+
+        let scene, camera, renderer, raycaster, mouse;
+        let groundPlane;
+        let clock;
+        let synth;
+
+        let dog;
+        let sheepArray = [];
+        let particles = [];
+        let wolf = null;
+        let wolfSpawnTimer = Infinity;
+
+        let gameActive = false;
+        let level = 1;
+        let score = 0;
+        let roundTime = 30;
+        let timeRemaining = 30;
+        let sheepCount = 20;
+
+        // Visual Assets
+        const materials = {
+            white: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }),
+            black: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 }),
+            fur: new THREE.MeshStandardMaterial({ color: 0x6b4f2a, roughness: 0.7 }),
+            muzzle: new THREE.MeshStandardMaterial({ color: 0x5a4631, roughness: 0.8 }),
+            ear: new THREE.MeshStandardMaterial({ color: 0x4a3927, roughness: 0.85 }),
+            grass: new THREE.MeshStandardMaterial({ color: 0x33aa33, roughness: 1 }),
+            shadow: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3 }),
+        };
+
+        const breedConfigs = {
+            old_english: { body: 0xcccccc, head: 0xffffff, scale: 1.2, shaggy: true },
+            collie: { body: 0x111111, head: 0xffffff, scale: 1.0, shaggy: false },
+            german: { body: 0x8B4513, head: 0x111111, scale: 1.1, shaggy: false },
+            australian: { body: 0x999999, head: 0xeeeeee, scale: 1.0, shaggy: true },
+            bergamasco: { body: 0x554433, head: 0x554433, scale: 1.1, shaggy: true }
+        };
+
+        /**
+         * TITLE MUSIC (Web Audio API)
+         */
+        class TitleMusic {
+            constructor() {
+                this.ctx = null;
+                this.playing = false;
+                this.loopTimeout = null;
+                this.bpm = 130;
+                this.beat = 60 / this.bpm;
+
+                const f = {
+                    D4: 293.66, E4: 329.63, G4: 392.00,
+                    A4: 440.00, B4: 493.88, C5: 523.25,
+                    D5: 587.33, E5: 659.25
+                };
+
+                // "Shepherd's Jig" — G major, whimsical pastoral melody
+                this.melody = [
+                    [f.G4,1],[f.B4,1],[f.D5,2],
+                    [f.E5,1],[f.D5,1],[f.B4,1],[f.G4,1],
+                    [f.A4,1],[f.B4,1],[f.A4,1],[f.G4,1],
+                    [f.D4,2],[f.G4,2],
+                    [f.B4,0.5],[f.C5,0.5],[f.D5,1],[f.E5,1],[f.D5,1],
+                    [f.C5,1],[f.B4,1],[f.A4,2],
+                    [f.G4,1],[f.A4,0.5],[f.B4,0.5],[f.G4,1],[f.E4,1],
+                    [f.D4,1],[f.G4,3]
+                ];
+            }
+
+            start() {
+                if (this.playing) return;
+                try {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    this.playing = true;
+                    this._loop(this.ctx.currentTime + 0.1);
+                } catch(e) {}
+            }
+
+            _loop(startTime) {
+                if (!this.playing) return;
+                let t = startTime;
+                this.melody.forEach(([freq, beats]) => {
+                    const dur = beats * this.beat;
+                    this._note(freq, t, dur, 0.15);
+                    if (beats >= 1) this._note(freq * 1.5, t, dur, 0.04); // soft fifth harmony
+                    t += dur;
+                });
+                const delay = Math.max(50, (t - this.ctx.currentTime - 0.15) * 1000);
+                this.loopTimeout = setTimeout(() => this._loop(t), delay);
+            }
+
+            _note(freq, when, dur, vol) {
+                const osc = this.ctx.createOscillator();
+                const env = this.ctx.createGain();
+                osc.connect(env);
+                env.connect(this.ctx.destination);
+                osc.type = 'triangle';
+                osc.frequency.value = freq;
+                env.gain.setValueAtTime(0, when);
+                env.gain.linearRampToValueAtTime(vol, when + 0.018);
+                env.gain.setValueAtTime(vol * 0.65, when + dur * 0.55);
+                env.gain.linearRampToValueAtTime(0, when + dur * 0.92);
+                osc.start(when);
+                osc.stop(when + dur);
+            }
+
+            stop() {
+                this.playing = false;
+                clearTimeout(this.loopTimeout);
+                if (this.ctx) { this.ctx.close().catch(() => {}); this.ctx = null; }
+            }
+        }
+
+        let titleMusic = null;
+
+        function initTitleMusic() {
+            titleMusic = new TitleMusic();
+            const onInteract = () => {
+                titleMusic.start();
+                document.removeEventListener('mousemove', onInteract);
+                document.removeEventListener('keydown', onInteract);
+                document.removeEventListener('click', onInteract);
+            };
+            document.addEventListener('mousemove', onInteract);
+            document.addEventListener('keydown', onInteract);
+            document.addEventListener('click', onInteract);
+        }
+
+        /**
+         * SETUP THREE.JS
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 60, 250);
+
+            // Camera (Isolmetric-ish)
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+            camera.position.set(0, 120, 100);
+            camera.lookAt(0, 0, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+            dirLight.position.set(50, 100, 50);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.left = -100;
+            dirLight.shadow.camera.right = 100;
+            dirLight.shadow.camera.top = 100;
+            dirLight.shadow.camera.bottom = -100;
+            scene.add(dirLight);
+
+            // Ground
+            const groundGeo = new THREE.PlaneGeometry(500, 500);
+            groundPlane = new THREE.Mesh(groundGeo, materials.grass);
+            groundPlane.rotation.x = -Math.PI / 2;
+            groundPlane.receiveShadow = true;
+            scene.add(groundPlane);
+
+            createScenery();
+
+            // Utils
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            clock = new THREE.Clock();
+            synth = new SoundSynth();
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize, false);
+            document.addEventListener('mousemove', onMouseMove, false);
+            document.getElementById('btn-start').addEventListener('click', startGameConfig);
+
+            // Keyboard: Enter or Space triggers start from menu
+            document.addEventListener('keydown', (e) => {
+                const menu = document.getElementById('menu-overlay');
+                if (!menu.classList.contains('hidden') && (e.code === 'Enter' || e.code === 'Space')) {
+                    e.preventDefault();
+                    document.getElementById('btn-start').click();
+                }
+            });
+
+            initTitleMusic();
+
+            // Show high score on menu if one exists from a prior session
+            const savedHigh = loadHighScore();
+            if (savedHigh > 0) {
+                document.getElementById('high-score-val').innerText = savedHigh;
+                document.getElementById('last-score-val').parentElement.style.display = 'none';
+                document.getElementById('score-display').classList.remove('hidden');
+            }
+
+            // Start Loop
+            animate();
+        }
+
+        function createScenery() {
+            const trunkMat  = new THREE.MeshStandardMaterial({ color: 0x5C3A1E, roughness: 0.9 });
+            const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2D7A20, roughness: 0.85 });
+            const rockMat   = new THREE.MeshStandardMaterial({ color: 0x888877, roughness: 1.0 });
+
+            // Keep spawn center clear
+            const isClear = (x, z) => (x * x + z * z) < 22 * 22;
+
+            // Trees — two cone tiers give a rounder silhouette
+            for (let i = 0; i < 22; i++) {
+                let x, z;
+                do {
+                    x = (Math.random() - 0.5) * 210;
+                    z = (Math.random() - 0.5) * 170 - 15;
+                } while (isClear(x, z));
+
+                const s = 0.5 + Math.random() * 1.0;
+                const g = new THREE.Group();
+
+                const trunk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.4 * s, 0.7 * s, 5 * s, 7), trunkMat);
+                trunk.position.y = 2.5 * s;
+                trunk.castShadow = true;
+
+                const f1 = new THREE.Mesh(
+                    new THREE.ConeGeometry(3.5 * s, 7 * s, 7), foliageMat);
+                f1.position.y = 7.5 * s;
+                f1.castShadow = true;
+
+                const f2 = new THREE.Mesh(
+                    new THREE.ConeGeometry(2.2 * s, 5 * s, 7), foliageMat);
+                f2.position.y = 11.5 * s;
+                f2.castShadow = true;
+
+                g.add(trunk, f1, f2);
+                g.position.set(x, 0, z);
+                g.rotation.y = Math.random() * Math.PI * 2;
+                scene.add(g);
+            }
+
+            // Rocks — low-poly sphere squashed and rotated for variety
+            for (let i = 0; i < 16; i++) {
+                let x, z;
+                do {
+                    x = (Math.random() - 0.5) * 210;
+                    z = (Math.random() - 0.5) * 170 - 15;
+                } while (isClear(x, z));
+
+                const s = 0.6 + Math.random() * 1.3;
+                const rock = new THREE.Mesh(
+                    new THREE.SphereGeometry(s * 1.6, 5, 4), rockMat);
+                rock.scale.set(
+                    0.9 + Math.random() * 0.4,
+                    0.4 + Math.random() * 0.35,
+                    0.8 + Math.random() * 0.5
+                );
+                rock.position.set(x, s * 0.5, z);
+                rock.rotation.set(0, Math.random() * Math.PI, 0);
+                rock.castShadow = true;
+                scene.add(rock);
+            }
+        }
+
+        /**
+         * GAME OBJECTS
+         */
+        class Dog {
+            constructor(breedKey) {
+                this.mesh = new THREE.Group();
+                const config = breedConfigs[breedKey];
+
+                const bodyMat = new THREE.MeshStandardMaterial({ color: config.body, roughness: 0.7 });
+                const headMat = new THREE.MeshStandardMaterial({ color: config.head, roughness: 0.6 });
+
+                // Body (rounded, slimmer)
+                const bodyGeo = new THREE.SphereGeometry(2.0, 16, 16);
+                this.body = new THREE.Mesh(bodyGeo, bodyMat);
+                this.body.scale.set(1.1, 0.85, 2.0);
+                this.body.position.y = 2.5;
+                this.body.castShadow = true;
+
+                // Chest/shoulders
+                const chestGeo = new THREE.SphereGeometry(1.6, 14, 14);
+                const chest = new THREE.Mesh(chestGeo, bodyMat);
+                chest.scale.set(1.0, 0.85, 1.25);
+                chest.position.set(0, 2.7, 2.0);
+                chest.castShadow = true;
+
+                // Head
+                const headGeo = new THREE.SphereGeometry(1.4, 16, 16);
+                this.head = new THREE.Mesh(headGeo, headMat);
+                this.head.position.set(0, 4.0, 3.6);
+                this.head.castShadow = true;
+
+                // Snout
+                const snoutGeo = new THREE.CylinderGeometry(0.6, 0.8, 2.0, 10);
+                const snout = new THREE.Mesh(snoutGeo, materials.muzzle);
+                snout.rotation.x = Math.PI / 2;
+                snout.position.set(0, 3.7, 4.7);
+                snout.castShadow = true;
+
+                // Ears (slight tilt)
+                const earGeo = new THREE.ConeGeometry(0.4, 1.2, 8);
+                const leftEar = new THREE.Mesh(earGeo, materials.ear);
+                leftEar.position.set(0.9, 4.9, 3.2);
+                leftEar.rotation.set(Math.PI / 8, 0, -Math.PI / 6);
+                const rightEar = leftEar.clone();
+                rightEar.position.set(-0.9, 4.9, 3.2);
+                rightEar.rotation.set(Math.PI / 8, 0, Math.PI / 6);
+
+                // Tail
+                const tailGeo = new THREE.ConeGeometry(0.25, 1.8, 6);
+                this.tail = new THREE.Mesh(tailGeo, bodyMat);
+                this.tail.position.set(0, 3.0, -2.8);
+                this.tail.rotation.x = -Math.PI / 2.8;
+                this.tail.castShadow = true;
+
+                // Legs
+                const legGeo = new THREE.CylinderGeometry(0.25, 0.35, 2.2, 8);
+                this.legs = [];
+                const legPositions = [
+                    [-1.0, 1.0, 1.8],
+                    [1.0, 1.0, 1.8],
+                    [-1.0, 1.0, -1.6],
+                    [1.0, 1.0, -1.6],
+                ];
+                legPositions.forEach((p) => {
+                    const leg = new THREE.Mesh(legGeo, materials.black);
+                    leg.position.set(p[0], p[1], p[2]);
+                    leg.castShadow = true;
+                    this.legs.push(leg);
+                });
+
+                this.mesh.add(this.body);
+                this.mesh.add(chest);
+                this.mesh.add(this.head);
+                this.mesh.add(snout);
+                this.mesh.add(leftEar);
+                this.mesh.add(rightEar);
+                this.mesh.add(this.tail);
+                this.legs.forEach(l => this.mesh.add(l));
+
+                // Shaggy coat for long-haired breeds
+                if (config.shaggy) {
+                    this.shag = new THREE.Group();
+                    const shagMat = new THREE.MeshStandardMaterial({
+                        color: config.body,
+                        roughness: 1.0,
+                    });
+                    const isBergamasco = breedKey === 'bergamasco';
+                    const strandGeo = isBergamasco
+                        ? new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6)
+                        : new THREE.CylinderGeometry(0.12, 0.18, 2.0, 6);
+                    const strandCount = isBergamasco ? 22 : 28;
+                    for (let i = 0; i < strandCount; i++) {
+                        const strand = new THREE.Mesh(strandGeo, shagMat);
+                        const angle = (i / strandCount) * Math.PI * 2;
+                        const radius = isBergamasco ? 1.8 : 1.6;
+                        strand.position.set(
+                            Math.cos(angle) * radius,
+                            2.2 + (Math.random() * (isBergamasco ? 0.6 : 0.4)),
+                            Math.sin(angle) * radius * (isBergamasco ? 1.4 : 1.2)
+                        );
+                        strand.rotation.x = Math.PI / 2;
+                        strand.rotation.z = angle + (Math.random() * 0.3 - 0.15);
+                        strand.castShadow = true;
+                        this.shag.add(strand);
+                    }
+                    // Back drape
+                    const backStrandGeo = isBergamasco
+                        ? new THREE.CylinderGeometry(0.2, 0.32, 4.0, 6)
+                        : new THREE.CylinderGeometry(0.14, 0.2, 2.6, 6);
+                    const backCount = isBergamasco ? 14 : 10;
+                    for (let i = 0; i < backCount; i++) {
+                        const strand = new THREE.Mesh(backStrandGeo, shagMat);
+                        strand.position.set(
+                            (Math.random() - 0.5) * (isBergamasco ? 2.0 : 1.6),
+                            2.0 + (Math.random() * (isBergamasco ? 0.5 : 0.3)),
+                            -2.2 - Math.random() * (isBergamasco ? 1.0 : 0.6)
+                        );
+                        strand.rotation.x = Math.PI / 2;
+                        strand.rotation.z = (Math.random() - 0.5) * 0.5;
+                        strand.castShadow = true;
+                        this.shag.add(strand);
+                    }
+                    this.mesh.add(this.shag);
+                }
+
+                // Scale
+                this.mesh.scale.set(config.scale, config.scale, config.scale);
+                scene.add(this.mesh);
+
+                this.position = this.mesh.position;
+                this.velocity = new THREE.Vector3();
+                this.target = new THREE.Vector3();
+            }
+
+            update(dt) {
+                // Bobbing animation
+                this.body.position.y = 2.5 + Math.sin(clock.getElapsedTime() * 12) * 0.12;
+
+                const phase = clock.getElapsedTime() * 10;
+                this.legs.forEach((leg, idx) => {
+                    const swing = Math.sin(phase + (idx % 2 ? Math.PI : 0)) * 0.6;
+                    leg.rotation.x = swing;
+                });
+                this.tail.rotation.z = Math.sin(phase * 1.4) * 0.3;
+
+                if (this.shag) {
+                    const sway = Math.sin(phase * 0.7) * 0.08;
+                    this.shag.rotation.y = sway;
+                }
+            }
+        }
+
+        class Sheep {
+            constructor() {
+                this.mesh = new THREE.Group();
+
+                // Wool body (cluster of spheres)
+                const woolMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    roughness: 0.98,
+                });
+                this.woolPuffs = [];
+                const puffGeo = new THREE.SphereGeometry(1.2, 12, 12);
+                const puffPositions = [
+                    [0, 2.2, 0],
+                    [-1.2, 2.0, 0.6],
+                    [1.2, 2.0, 0.6],
+                    [-1.2, 2.0, -0.6],
+                    [1.2, 2.0, -0.6],
+                    [0, 2.6, 1.0],
+                    [0, 2.6, -1.0],
+                ];
+                puffPositions.forEach((p) => {
+                    const puff = new THREE.Mesh(puffGeo, woolMat);
+                    puff.position.set(p[0], p[1], p[2]);
+                    const s = 0.95 + Math.random() * 0.2;
+                    puff.scale.set(s, s, s);
+                    puff.castShadow = true;
+                    this.woolPuffs.push(puff);
+                    this.mesh.add(puff);
+                });
+
+                // Head + snout
+                const faceMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 });
+                const head = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 12), faceMat);
+                head.position.set(0, 3.0, 2.4);
+                head.castShadow = true;
+                const snout = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), materials.black);
+                snout.position.set(0, 2.7, 3.2);
+                snout.castShadow = true;
+                this.mesh.add(head, snout);
+
+                // Ears
+                const earGeo = new THREE.ConeGeometry(0.25, 0.8, 6);
+                const earL = new THREE.Mesh(earGeo, faceMat);
+                earL.position.set(0.6, 3.2, 2.1);
+                earL.rotation.z = -Math.PI / 5;
+                const earR = earL.clone();
+                earR.position.set(-0.6, 3.2, 2.1);
+                earR.rotation.z = Math.PI / 5;
+                this.mesh.add(earL, earR);
+
+                // Legs
+                const legGeo = new THREE.CylinderGeometry(0.22, 0.28, 2.0, 6);
+                this.legs = [];
+                const legPositions = [
+                    [-0.9, 1.1, 1.1],
+                    [0.9, 1.1, 1.1],
+                    [-0.9, 1.1, -1.1],
+                    [0.9, 1.1, -1.1],
+                ];
+                legPositions.forEach((p) => {
+                    const leg = new THREE.Mesh(legGeo, materials.black);
+                    leg.position.set(p[0], p[1], p[2]);
+                    leg.castShadow = true;
+                    this.legs.push(leg);
+                    this.mesh.add(leg);
+                });
+
+                scene.add(this.mesh);
+
+                // Game Logic Properties
+                this.position = this.mesh.position;
+                this.velocity = new THREE.Vector3();
+                this.speed = 7 + (Math.random() * 4); // Base speed
+                this.changeDirTimer = 0;
+                this.isLost = false;
+
+                // Start near center
+                this.position.set(
+                    (Math.random() - 0.5) * 20,
+                    0,
+                    (Math.random() - 0.5) * 20
+                );
+            }
+
+            update(dt, dogPos) {
+                if (this.isLost) return;
+
+                // 1. Wander Logic
+                this.changeDirTimer -= dt;
+                if (this.changeDirTimer <= 0) {
+                    const angle = Math.random() * Math.PI * 2;
+                    this.velocity.x = Math.cos(angle) * this.speed;
+                    this.velocity.z = Math.sin(angle) * this.speed;
+                    this.changeDirTimer = 1 + Math.random() * 2;
+                }
+
+                // 2. Dog Collision (Herding)
+                const distToDog = this.position.distanceTo(dogPos);
+                if (distToDog < (SHEEP_RADIUS + DOG_RADIUS)) {
+                    // Impact vector away from dog
+                    const pushDir = new THREE.Vector3().subVectors(this.position, dogPos).normalize();
+                    // Mechanically: send back to center hard
+                    const centerDir = new THREE.Vector3(0, 0, 0).sub(this.position).normalize();
+
+                    // Combine push + center pull
+                    const finalDir = new THREE.Vector3().addVectors(pushDir, centerDir.multiplyScalar(2)).normalize();
+
+                    this.velocity.copy(finalDir.multiplyScalar(this.speed * 4));
+                    this.changeDirTimer = 1.0; // Keep this direction for a second
+
+                    synth.playBark();
+                    spawnParticles(this.position, 0xffffff, 5);
+                }
+
+                // 3. Move
+                // Apply difficulty multiplier
+                const levelMult = Math.pow(1.22, level - 1);
+                this.position.x += this.velocity.x * dt * levelMult;
+                this.position.z += this.velocity.z * dt * levelMult;
+
+                // Rotate towards movement
+                const lookTarget = new THREE.Vector3().addVectors(this.position, this.velocity);
+                this.mesh.lookAt(lookTarget);
+
+                // Jump animation
+                const bounce = Math.abs(Math.sin(clock.getElapsedTime() * 8)) * 1.2;
+                this.mesh.position.y = bounce;
+
+                // Wool wiggle + leg swing
+                const phase = clock.getElapsedTime() * 6;
+                this.woolPuffs.forEach((p, idx) => {
+                    p.position.y = 2.2 + Math.sin(phase + idx) * 0.08;
+                });
+                this.legs.forEach((leg, idx) => {
+                    const swing = Math.sin(phase + (idx % 2 ? Math.PI : 0)) * 0.4;
+                    leg.rotation.x = swing;
+                });
+
+                // 4. Boundary Check
+                const proj = this.mesh.position.clone().project(camera);
+                if (Math.abs(proj.x) > 1 || Math.abs(proj.y) > 1) {
+                    this.loseSheep();
+                }
+            }
+
+            loseSheep() {
+                this.isLost = true;
+                synth.playWahWah();
+                scene.remove(this.mesh);
+                spawnParticles(this.position, 0xffffff, 22);
+                sheepCount--;
+                updateHUD();
+                if (sheepCount <= 0) gameOver();
+            }
+
+            wolfEat() {
+                this.isLost = true;
+                scene.remove(this.mesh);
+                spawnParticles(this.position, 0xdd0000, 28);
+                sheepCount--;
+                updateHUD();
+                if (sheepCount <= 0) gameOver();
+            }
+        }
+
+        class Wolf {
+            constructor() {
+                this.mesh = new THREE.Group();
+                this.sheepEaten  = 0;
+                this.scared      = false;
+                this.turningBack = false;
+                this.wolfTarget  = null;
+
+                const bodyMat  = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.75 });
+                const furMat   = new THREE.MeshStandardMaterial({ color: 0x2e2e2e, roughness: 0.85 });
+                const chestMat = new THREE.MeshStandardMaterial({ color: 0x4a4a38, roughness: 0.85 });
+                const eyeMat   = new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xff7700, emissiveIntensity: 1.0 });
+
+                // Body
+                const body = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 16), bodyMat);
+                body.scale.set(1.1, 0.9, 2.3);
+                body.position.y = 3.0;
+                body.castShadow = true;
+                this.body = body;
+
+                // Chest patch
+                const chest = new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 12), chestMat);
+                chest.scale.set(1.0, 0.8, 1.2);
+                chest.position.set(0, 3.1, 2.6);
+
+                // Head — slightly larger, more angular
+                const head = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 14), bodyMat);
+                head.scale.set(1.0, 0.92, 1.1);
+                head.position.set(0, 4.5, 4.3);
+                head.castShadow = true;
+
+                // Long snout
+                const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.78, 2.8, 9), furMat);
+                snout.rotation.x = Math.PI / 2;
+                snout.position.set(0, 4.0, 5.9);
+
+                // Tall pointy ears
+                const earGeo = new THREE.ConeGeometry(0.45, 1.9, 7);
+                const leftEar = new THREE.Mesh(earGeo, bodyMat);
+                leftEar.position.set(0.85, 5.9, 4.0);
+                leftEar.rotation.set(-0.12, 0, -0.18);
+                const rightEar = leftEar.clone();
+                rightEar.position.set(-0.85, 5.9, 4.0);
+                rightEar.rotation.set(-0.12, 0, 0.18);
+
+                // Glowing amber eyes
+                const eyeGeo = new THREE.SphereGeometry(0.24, 8, 8);
+                const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+                leftEye.position.set(0.55, 4.65, 5.25);
+                const rightEye = leftEye.clone();
+                rightEye.position.set(-0.55, 4.65, 5.25);
+
+                // Bushy tail angled upward
+                this.tail = new THREE.Mesh(new THREE.ConeGeometry(0.55, 4.2, 8), furMat);
+                this.tail.position.set(0, 4.9, -3.4);
+                this.tail.rotation.x = -Math.PI / 2.4;
+
+                // Legs — longer than dog's
+                const legGeo = new THREE.CylinderGeometry(0.22, 0.32, 3.2, 7);
+                this.legs = [];
+                [[-1.1,1.4,2.1],[1.1,1.4,2.1],[-1.1,1.4,-1.8],[1.1,1.4,-1.8]].forEach(p => {
+                    const leg = new THREE.Mesh(legGeo, bodyMat);
+                    leg.position.set(p[0], p[1], p[2]);
+                    leg.castShadow = true;
+                    this.legs.push(leg);
+                });
+
+                this.mesh.add(body, chest, head, snout, leftEar, rightEar, leftEye, rightEye, this.tail);
+                this.legs.forEach(l => this.mesh.add(l));
+                this.mesh.scale.setScalar(1.4);
+
+                // Trajectory: enter from left or right, optional diagonal
+                const fromLeft = Math.random() < 0.5;
+                const entryX   = fromLeft ? -150 : 150;
+                const entryZ   = -65 + Math.random() * 85;
+                const exitX    = fromLeft ? 150 : -150;
+                const exitZ    = entryZ + (Math.random() - 0.5) * 90;
+
+                this.mesh.position.set(entryX, 0, entryZ);
+                this.direction = new THREE.Vector3(exitX - entryX, 0, exitZ - entryZ).normalize();
+                this.speed  = 90 + (level - 5) * 4;
+                this.active = true;
+
+                // Face direction of travel
+                const lookPt = new THREE.Vector3().copy(this.mesh.position).addScaledVector(this.direction, 10);
+                this.mesh.lookAt(lookPt);
+
+                scene.add(this.mesh);
+                synth.playHowl();
+            }
+
+            _turnBack() {
+                this.turningBack = true;
+                let nearest = null, minD = Infinity;
+                sheepArray.forEach(s => {
+                    if (!s.isLost) {
+                        const d = this.mesh.position.distanceTo(s.position);
+                        if (d < minD) { minD = d; nearest = s; }
+                    }
+                });
+                if (!nearest) { this.destroy(); return; }
+                this.wolfTarget = nearest;
+                const dir = new THREE.Vector3().subVectors(nearest.position, this.mesh.position);
+                dir.y = 0;
+                this.direction = dir.normalize();
+                const lp = new THREE.Vector3().copy(this.mesh.position).addScaledVector(this.direction, 10);
+                this.mesh.lookAt(lp);
+            }
+
+            update(dt) {
+                if (!this.active) return;
+
+                // Dog frightens wolf
+                if (!this.scared && dog && this.mesh.position.distanceTo(dog.position) < 14) {
+                    synth.playChaseOff();
+                    this.scared      = true;
+                    this.turningBack = false;
+                    this.wolfTarget  = null;
+                    const flee = new THREE.Vector3().subVectors(this.mesh.position, dog.position);
+                    flee.y = 0;
+                    this.direction = flee.normalize();
+                    this.speed = 130;
+                    const lp = new THREE.Vector3().copy(this.mesh.position).addScaledVector(this.direction, 10);
+                    this.mesh.lookAt(lp);
+                }
+
+                // Steer toward target sheep when turning back
+                if (this.turningBack && !this.scared) {
+                    if (!this.wolfTarget || this.wolfTarget.isLost) {
+                        // Re-acquire nearest surviving sheep
+                        let nearest = null, minD = Infinity;
+                        sheepArray.forEach(s => {
+                            if (!s.isLost) {
+                                const d = this.mesh.position.distanceTo(s.position);
+                                if (d < minD) { minD = d; nearest = s; }
+                            }
+                        });
+                        if (nearest) this.wolfTarget = nearest;
+                        else { this.destroy(); return; }
+                    }
+                    const dir = new THREE.Vector3().subVectors(this.wolfTarget.position, this.mesh.position);
+                    dir.y = 0;
+                    if (dir.length() > 0.5) {
+                        this.direction = dir.normalize();
+                        const lp = new THREE.Vector3().copy(this.mesh.position).addScaledVector(this.direction, 10);
+                        this.mesh.lookAt(lp);
+                    }
+                }
+
+                this.mesh.position.addScaledVector(this.direction, this.speed * dt);
+
+                // Running animation
+                const phase = clock.getElapsedTime() * 14;
+                this.legs.forEach((leg, idx) => {
+                    leg.rotation.x = Math.sin(phase + (idx % 2 ? Math.PI : 0)) * 0.75;
+                });
+                this.tail.rotation.z = Math.sin(phase * 0.6) * 0.18;
+                this.body.position.y = 3.0 + Math.abs(Math.sin(phase * 0.5)) * 0.15;
+
+                // Eat sheep (not when scared)
+                if (!this.scared) {
+                    sheepArray.forEach(s => {
+                        if (!s.isLost && this.mesh.position.distanceTo(s.position) < 8) {
+                            s.wolfEat();
+                            this.sheepEaten++;
+                            if (this.turningBack) {
+                                // Got the target — run off in current direction
+                                this.turningBack = false;
+                                this.wolfTarget  = null;
+                            }
+                        }
+                    });
+                }
+
+                // Despawn logic
+                const px = this.mesh.position.x;
+                if (!this.turningBack && Math.abs(px) > 155) {
+                    if (this.sheepEaten === 0 && !this.scared) {
+                        this._turnBack();
+                    } else {
+                        this.destroy();
+                    }
+                }
+                // Safety: catch wolf that wanders far off in any direction
+                const p = this.mesh.position;
+                if (Math.abs(p.x) > 280 || Math.abs(p.z) > 280) this.destroy();
+            }
+
+            destroy() {
+                this.active = false;
+                scene.remove(this.mesh);
+            }
+        }
+
+        class Particle {
+            constructor(pos, color) {
+                this.mesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.8, 0.8, 0.8),
+                    new THREE.MeshBasicMaterial({ color: color })
+                );
+                this.mesh.position.copy(pos);
+
+                this.vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 20,
+                    Math.random() * 20,
+                    (Math.random() - 0.5) * 20
+                );
+                this.life = 1.0;
+                scene.add(this.mesh);
+            }
+            update(dt) {
+                this.vel.y -= 50 * dt; // Gravity
+                this.mesh.position.addScaledVector(this.vel, dt);
+                this.mesh.rotation.x += dt * 5;
+                this.mesh.rotation.y += dt * 5;
+                this.life -= dt * 2;
+                this.mesh.scale.setScalar(this.life);
+            }
+        }
+
+        function spawnParticles(pos, color, count) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(pos, color));
+            }
+        }
+
+        /**
+         * GAME LOGIC
+         */
+
+        function startGameConfig() {
+            // Get inputs
+            const breed = document.getElementById('dog-select').value;
+            const lvlInput = document.getElementById('start-level').value;
+
+            // Reset state
+            level = parseInt(lvlInput);
+            score = 0;
+
+            if (titleMusic) titleMusic.stop();
+
+            // Fresh game — clear any sheep from a previous run
+            sheepArray.forEach(s => scene.remove(s.mesh));
+            sheepArray = [];
+            sheepCount = 0;
+
+            // Create Dog
+            if (dog) scene.remove(dog.mesh);
+            dog = new Dog(breed);
+
+            // Hide Menu, Show HUD
+            document.getElementById('menu-overlay').classList.add('hidden');
+            document.getElementById('hud-top').classList.remove('hidden');
+            document.getElementById('timer-bar').classList.remove('hidden');
+            document.getElementById('msg-center').style.opacity = 0;
+
+            startRound();
+        }
+
+        function startRound() {
+            // Reset wolf
+            if (wolf) { wolf.destroy(); wolf = null; }
+            wolfSpawnTimer = level >= 5 ? Math.max(2, 8 - (level - 5) * 0.8) + Math.random() * 5 : Infinity;
+
+            timeRemaining = 30;
+            roundTime = 30;
+            gameActive = true;
+
+            // First round of a game: spawn a full flock; subsequent rounds keep survivors
+            if (sheepArray.length === 0) {
+                sheepCount = 20;
+                for (let i = 0; i < sheepCount; i++) {
+                    sheepArray.push(new Sheep());
+                }
+            }
+
+            synth.playBahBah();
+            updateHUD();
+        }
+
+        function nextRound() {
+            gameActive = false;
+            const roundScore = 10 * level * sheepCount;
+            score += roundScore;
+
+            synth.playLevelComplete();
+            showMsg(`ROUND COMPLETE\n+${roundScore} PTS`);
+
+            setTimeout(() => {
+                level++;
+                startRound();
+                document.getElementById('msg-center').style.opacity = 0;
+            }, 3000);
+        }
+
+        function loadHighScore() {
+            return parseInt(localStorage.getItem('herding3_highscore') || '0', 10);
+        }
+
+        function saveHighScore(val) {
+            localStorage.setItem('herding3_highscore', String(val));
+        }
+
+        function gameOver() {
+            gameActive = false;
+
+            const prevHigh = loadHighScore();
+            const newHigh = Math.max(score, prevHigh);
+            if (score > prevHigh) saveHighScore(score);
+
+            // Show big game-over screen for 3 seconds
+            document.getElementById('game-over-score-val').innerText = score;
+            document.getElementById('game-over-screen').classList.remove('hidden');
+
+            setTimeout(() => {
+                document.getElementById('game-over-screen').classList.add('hidden');
+
+                // Update score display on menu
+                document.getElementById('last-score-val').innerText = score;
+                document.getElementById('last-score-val').parentElement.style.display = '';
+                document.getElementById('high-score-val').innerText = newHigh;
+                document.getElementById('score-display').classList.remove('hidden');
+
+                document.getElementById('menu-overlay').classList.remove('hidden');
+                document.getElementById('hud-top').classList.add('hidden');
+                document.getElementById('timer-bar').classList.add('hidden');
+                document.getElementById('msg-center').style.opacity = 0;
+
+                // Restart title music
+                if (titleMusic) titleMusic.stop();
+                titleMusic = new TitleMusic();
+                titleMusic.start();
+            }, 3000);
+        }
+
+        function showMsg(text) {
+            const msg = document.getElementById('msg-center');
+            msg.innerText = text;
+            msg.style.opacity = 1;
+        }
+
+        function updateHUD() {
+            document.getElementById('score-sheep').innerText = sheepCount;
+            document.getElementById('score-level').innerText = level;
+            document.getElementById('score-total').innerText = score;
+        }
+
+        function updateWolf(dt) {
+            if (level < 5 || !gameActive) return;
+
+            if (wolf && wolf.active) {
+                wolf.update(dt);
+            } else {
+                if (wolf && !wolf.active) {
+                    wolf = null;
+                    wolfSpawnTimer = Math.max(4, 16 - (level - 5) * 1.8) + Math.random() * 6;
+                }
+                wolfSpawnTimer -= dt;
+                if (wolfSpawnTimer <= 0) {
+                    wolf = new Wolf();
+                }
+            }
+        }
+
+        function onMouseMove(event) {
+            if (!gameActive) return;
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObject(groundPlane);
+
+            if (intersects.length > 0) {
+                const point = intersects[0].point;
+
+                // Orient dog toward movement direction before snapping position
+                const moved = point.distanceTo(dog.position) > 0.5;
+                if (moved) {
+                    dog.mesh.lookAt(point);
+                }
+
+                dog.position.set(point.x, 0, point.z);
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = clock.getDelta();
+
+            if (gameActive) {
+                // Timer
+                timeRemaining -= dt;
+                const pct = Math.max(0, (timeRemaining / roundTime) * 100);
+                document.getElementById('timer-fill').style.width = pct + '%';
+
+                if (timeRemaining <= 0) {
+                    nextRound();
+                }
+
+                // Entities
+                dog.update(dt);
+                sheepArray.forEach(s => s.update(dt, dog.position));
+                sheepArray = sheepArray.filter(s => !s.isLost);
+                updateWolf(dt);
+            }
+
+            // Particles update
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update(dt);
+                if (particles[i].life <= 0) {
+                    scene.remove(particles[i].mesh);
+                    particles.splice(i, 1);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Boot
+        init();
+
+    </script>
+</body>
+
+</html>
